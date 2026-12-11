@@ -134,8 +134,14 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
   gap: 10px;
 }
-.page :global(.bottom-bar) button {
+/* без переноса — только «Одобрить · сумма»; левая кнопка узкая: «Публикация удалена» и
+   «Завышены просмотры» в строку не влезают (~175px при ~145px на телефоне) — в две строки */
+.page :global(.bottom-bar) .approve {
   white-space: nowrap;
+}
+.page :global(.bottom-bar) button:not(.approve) {
+  padding: 0 8px;
+  line-height: 1.1;
 }
 .page :global(.bottom-bar) button {
   height: 50px;
@@ -143,6 +149,11 @@
   border-radius: 12px;
   font-size: 17px;
   font-weight: 600;
+}
+@media (max-width: 359px) {
+  .page :global(.bottom-bar) button {
+    font-size: 15px;
+  }
 }
 .page :global(.bottom-bar) button:disabled {
   opacity: 0.5;
