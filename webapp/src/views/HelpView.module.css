@@ -75,3 +75,12 @@
   font-size: 15px;
   line-height: 1.5;
 }
+/* ролик вертикальный 9:16: во всю ширину карточки, но не выше 70% экрана */
+.video {
+  display: block;
+  width: min(calc(100% - 32px), calc(70vh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  margin: 0 auto 16px;
+  border-radius: 16px;
+  background: var(--ink);
+}

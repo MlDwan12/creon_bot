@@ -909,6 +909,12 @@
   "help": {
     "title": "How it works",
     "faqTitle": "FAQ",
+    "videosTitle": "Video lessons",
+    "videos": {
+      "create": "How to create an order",
+      "track": "How to track an order",
+      "stats": "Stats across all orders"
+    },
     "faq": [
       {
         "q": "Who checks the videos?",
