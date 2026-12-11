@@ -185,31 +185,33 @@ export default function ModWhatWorksView() {
       {!data.slices[slice].length ? (
         <p className={s.hint}>Опубликованных заказов за период нет.</p>
       ) : (
-        <table className={s.table}>
-          <thead>
-            <tr>
-              <th></th>
-              <th>Заказов</th>
-              <th>Берут</th>
-              <th>Просмотры</th>
-              <th>Одобряют</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.slices[slice].map((r) => (
-              <tr key={r.key} className={enough(r) ? undefined : s.dim}>
-                <th scope="row">
-                  {label(slice, r.key)}
-                  {!enough(r) && <small>мало данных</small>}
-                </th>
-                <td>{r.orders}</td>
-                <td>{percent(r.takeRate)}</td>
-                <td>{views(r.avgViews)}</td>
-                <td>{percent(r.approveRate)}</td>
+        <div className={s.scroll}>
+          <table className={s.table}>
+            <thead>
+              <tr>
+                <th></th>
+                <th>Заказов</th>
+                <th>Берут</th>
+                <th>Просмотры</th>
+                <th>Одобряют</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.slices[slice].map((r) => (
+                <tr key={r.key} className={enough(r) ? undefined : s.dim}>
+                  <th scope="row">
+                    {label(slice, r.key)}
+                    {!enough(r) && <small>мало данных</small>}
+                  </th>
+                  <td>{r.orders}</td>
+                  <td>{percent(r.takeRate)}</td>
+                  <td>{views(r.avgViews)}</td>
+                  <td>{percent(r.approveRate)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <p className={`${s.hint} ${s.small}`}>
         Берут — креаторов взяли заказ из открывших карточку. Просмотры — в
@@ -219,26 +221,28 @@ export default function ModWhatWorksView() {
       </p>
 
       <h2 className={flushTitle}>Аудитория · новые за период</h2>
-      <table className={s.table}>
-        <thead>
-          <tr>
-            <th></th>
-            <th>Креатор</th>
-            <th>Заказчик</th>
-            <th>Не выбрал</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ACTIVITIES.map((a) => (
-            <tr key={a.key}>
-              <th scope="row">{a.label}</th>
-              {CABINETS.map((c) => (
-                <td key={String(c)}>{audienceCount(a.key, c)}</td>
-              ))}
+      <div className={s.scroll}>
+        <table className={s.table}>
+          <thead>
+            <tr>
+              <th></th>
+              <th>Креатор</th>
+              <th>Заказчик</th>
+              <th>Не выбрал</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {ACTIVITIES.map((a) => (
+              <tr key={a.key}>
+                <th scope="row">{a.label}</th>
+                {CABINETS.map((c) => (
+                  <td key={String(c)}>{audienceCount(a.key, c)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className={`${s.hint} ${s.small}`}>
         Столбец — кабинет, открытый последним; строка — что человек делал на
         самом деле.

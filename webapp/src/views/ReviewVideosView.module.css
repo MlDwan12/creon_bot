@@ -45,8 +45,8 @@
 .kpis b {
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 16px;
-  white-space: nowrap;
+  /* три плитки в ряд: на телефоне до 390px «1,75 USDT» в строку не влезает — мельче, «USDT» переносится */
+  font-size: min(16px, 4.2vw);
 }
 .bars {
   display: flex;

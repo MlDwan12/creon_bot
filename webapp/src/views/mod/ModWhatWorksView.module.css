@@ -96,6 +96,11 @@
   background: var(--accent);
   color: var(--accent-text);
 }
+/* таблица шире экрана до 375px — листается сама, страница на месте */
+.scroll {
+  overflow-x: auto;
+  border-radius: 14px;
+}
 .table {
   width: 100%;
   border-collapse: collapse;
