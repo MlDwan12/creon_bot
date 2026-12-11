@@ -9,13 +9,17 @@ import { chromium } from 'playwright';
 import { writeMusic } from './music.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = join(here, 'out');
+const out = join(here, 'out'); // кадры и музыка — рабочие файлы
+// ролики и обложки — сразу в статику мини-аппа: их показывает «Обучение» (LearnView)
+const learnDir = join(here, '../../webapp/public/learn');
 process.loadEnvFile(join(here, '../../.env'));
 const WEBAPP = process.env.DEMO_WEBAPP_URL ?? 'http://localhost:5173';
 const DEMO_DB =
   process.env.DEMO_DATABASE_URL ??
   'postgresql://creon:creon@localhost:5442/creon_bot_demo';
 const HERO_TELEGRAM_ID = 9100000001; // как в seed.ts
+// id заказа «Зерно»: seed.ts создаёт заказы по порядку с RESTART IDENTITY — он второй
+const ZERNO_ORDER = 2;
 const FPS = 30;
 
 /** initData героини, подписанный BOT_TOKEN, — как его выдаёт Telegram (src/auth/init-data.util.ts). */
@@ -171,6 +175,14 @@ function director(page) {
       await page.keyboard.type(text, { delay });
       await sleep(400);
     },
+    /** Карточка-утверждение во весь кадр поверх телефона: заголовок и перечёркнутые пункты. */
+    async slide(card, ms = 4200) {
+      await stage('hideFinger');
+      await stage('slide', card);
+      await sleep(ms);
+      await stage('hideCards');
+      await sleep(700);
+    },
     async spot(locator, ms = 1800, pad = 10) {
       await scrollTo(locator);
       await stage('spot', await box(locator), pad);
@@ -240,13 +252,55 @@ const LESSONS = {
         'Проверили ставку и требования',
         'Откликнулись — 7 дней на ролик',
       ],
-      next: { label: 'Урок 2', text: 'Как сдать ролик на проверку' },
+      next: { label: 'Урок 2', text: 'Как снять ролик под требования' },
+    },
+  },
+
+  shoot: {
+    path: `/orders/${ZERNO_ORDER}`,
+    title: 'Как снять ролик под требования',
+    text: 'Всё, что нужно для съёмки, — в карточке заказа',
+    async run(d) {
+      const { app } = d;
+      const req = (text) => app.getByRole('listitem').filter({ hasText: text });
+      await d.caption(1, 3, 'В карточке заказа — формат ролика');
+      await d.sleep(900);
+      await d.spot(app.locator('main header [class*="tags"]'), 1800, 8);
+      await d.spot(req('Вертикальное'), 1500, 8);
+      await d.spot(req('15–45 сек'), 1500, 8);
+
+      await d.caption(
+        2,
+        3,
+        'Требования заказчика — пунктами. Не выполнили — модератор отклонит',
+      );
+      await d.sleep(600);
+      await d.spot(req('Название «Зерно»'), 2000, 8);
+      await d.spot(req('Без чужой музыки'), 2000, 8);
+
+      await d.caption(3, 3, 'Посмотрите примеры и снимите в том же духе');
+      await d.sleep(600);
+      await d.spot(
+        app
+          .locator('section')
+          .filter({ has: app.getByRole('heading', { name: 'Хотим так' }) }),
+        3000,
+      );
+    },
+    end: {
+      title: 'Можно снимать',
+      points: [
+        'Формат — как в заказе',
+        'Все требования выполнены',
+        'Стиль — как в примерах',
+      ],
+      next: { label: 'Урок 3', text: 'Как сдать ролик и получить оплату' },
     },
   },
 
   submit: {
     path: '/submissions',
-    title: 'Как сдать ролик',
+    title: 'Как сдать ролик и получить оплату',
     text: 'Опубликовали видео и набрали просмотры — отправьте его на проверку',
     async run(d) {
       const { app } = d;
@@ -294,7 +348,48 @@ const LESSONS = {
         'Модератор проверит ролик и зафиксирует просмотры',
         'Через 5 дней холда деньги можно вывести',
       ],
-      next: { label: 'Урок 3', text: 'Как вывести деньги' },
+      next: { label: 'Урок 4', text: 'Когда сдавать ролик' },
+    },
+  },
+
+  timing: {
+    path: `/orders/${ZERNO_ORDER}`,
+    title: 'Когда сдавать ролик',
+    text: 'Почему не стоит ждать больших цифр',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 3, 'Бюджет заказа общий на всех креаторов');
+      await d.sleep(900);
+      await d.spot(app.locator('main header [class*="free"]'), 2600, 8);
+
+      await d.caption(2, 3, 'Кончится бюджет — заказ закроется сам');
+      await d.sleep(500);
+      await d.tap(d.stageBack, { inStage: true, after: 1000 });
+      const flow = app.getByText('Флоу: скетч про понедельник в офисе').first();
+      await d.scrollTo(flow);
+      await d.sleep(500);
+      await d.tap(flow, { after: 1200 });
+      await d.spot(app.locator('main header [class*="free"]'), 2800, 8);
+
+      await d.caption(
+        3,
+        3,
+        'Набрали порог — сдавайте сразу, не ждите больших цифр',
+      );
+      await d.sleep(500);
+      await d.spot(
+        app.locator('section[aria-labelledby="calc-title"] p').last(),
+        3000,
+      );
+    },
+    end: {
+      title: 'Сдавайте вовремя',
+      points: [
+        'Бюджет общий и кончается',
+        'Платим за просмотры на момент проверки',
+        'Сдали сразу — успели получить оплату',
+      ],
+      next: { label: 'Урок 5', text: 'Как вывести деньги' },
     },
   },
 
@@ -344,6 +439,46 @@ const LESSONS = {
         'Кошелёк сохранён в профиле',
         'Менеджер переведёт USDT на ваш адрес',
         'Бот пришлёт уведомление о выплате',
+      ],
+      next: { label: 'Урок 6', text: 'Правила площадки' },
+    },
+  },
+
+  rules: {
+    path: `/orders/${ZERNO_ORDER}`,
+    title: 'Правила площадки',
+    text: 'Два правила, чтобы ролики принимали, а деньги приходили',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 3, 'Не оставляйте контакты');
+      await d.slide({
+        title: 'Не оставляйте контакты в роликах и комментариях',
+        items: ['@ник в соцсетях', 'Номер телефона', 'Ссылки на мессенджеры'],
+      });
+
+      await d.caption(2, 3, 'Вопросы и оплата — через поддержку Fixum');
+      await d.sleep(600);
+      await d.tap(app.getByRole('link', { name: /написать менеджеру/ }), {
+        after: 1300,
+      });
+      await d.spot(app.locator('textarea'), 2600);
+
+      await d.caption(3, 3, 'Только свои ролики');
+      await d.slide({
+        title: 'Чужие и перезалитые ролики не принимаются',
+        items: [
+          'Чужой ролик',
+          'Перезалив со своего аккаунта',
+          'Нарезка чужих видео',
+        ],
+      });
+    },
+    end: {
+      title: 'Вы готовы брать заказы',
+      points: [
+        'Общение — через поддержку Fixum',
+        'Только свои ролики',
+        'Заказы ждут в каталоге',
       ],
     },
   },
@@ -431,6 +566,7 @@ async function record(browser, key, music) {
   await sleep(700);
   const d = director(page);
   d.stagePopupOk = page.locator('#popup-btns button[data-type="ok"]');
+  d.stageBack = page.locator('#tg-left');
   await lesson.run(d);
   await d.stage('hideFinger');
   await sleep(500);
@@ -439,7 +575,7 @@ async function record(browser, key, music) {
   const { txt, seconds, count } = await stop();
   await context.close();
 
-  const file = join(out, `${key}.mp4`);
+  const file = join(learnDir, `${key}.mp4`);
   const fadeAt = Math.max(0, seconds - 2.5).toFixed(2);
   execFileSync(
     'ffmpeg',
@@ -465,6 +601,12 @@ async function record(browser, key, music) {
     { stdio: 'inherit' },
   );
   rmSync(tmp, { recursive: true, force: true });
+  // обложка плеера — заставка урока, пока ролик не запущен
+  execFileSync('ffmpeg', [
+    ...['-y', '-loglevel', 'error', '-ss', '1.5', '-i', file],
+    ...['-frames:v', '1', '-vf', 'scale=540:-1', '-q:v', '4'],
+    join(learnDir, `${key}.jpg`),
+  ]);
   console.log(`${file}: ${seconds.toFixed(1)} с, ${count} кадров`);
 }
 
@@ -480,6 +622,7 @@ execFileSync(
   },
 );
 mkdirSync(out, { recursive: true });
+mkdirSync(learnDir, { recursive: true });
 const music = join(out, 'music.wav');
 writeMusic(music, 90);
 const browser = await chromium.launch();

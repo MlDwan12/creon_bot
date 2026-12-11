@@ -462,6 +462,20 @@
         place-items: center;
         font: 800 30px 'Manrope';
       }
+      .card h1.rule {
+        font-size: 76px;
+      }
+      .card ul.no li {
+        color: rgba(255, 255, 255, 0.8);
+        text-decoration: line-through;
+        text-decoration-color: #ff5a4e;
+        text-decoration-thickness: 4px;
+      }
+      .card ul.no li::before {
+        content: '✕';
+        background: #ff5a4e;
+        color: #fff;
+      }
       .card .next {
         margin-top: 96px;
         padding: 34px 40px;
@@ -592,6 +606,10 @@
           '*',
         );
 
+      $('tg-left').onclick = () => {
+        if ($('tg-left').classList.contains('back'))
+          send('back_button_pressed');
+      };
       const finger = $('finger');
       const at = { x: 540, y: 1300 };
 
@@ -683,6 +701,20 @@
           c.querySelector('p').textContent = text;
           document.body.append(c);
           return c;
+        },
+        /** Утверждение с перечёркнутыми пунктами — «так нельзя». */
+        slide({ title, items }) {
+          const c = document.createElement('section');
+          c.className = 'card';
+          c.innerHTML = `<img src="../../webapp/public/logo.webp" alt="" /><h1 class="rule"></h1><ul class="no"></ul>`;
+          c.querySelector('h1').textContent = title;
+          items.forEach((p, i) => {
+            const li = document.createElement('li');
+            li.textContent = p;
+            li.style.animationDelay = 0.35 + i * 0.18 + 's';
+            c.querySelector('ul').append(li);
+          });
+          document.body.append(c);
         },
         endCard({ title, points, next }) {
           const c = document.createElement('section');
