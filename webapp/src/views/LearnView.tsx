@@ -2,22 +2,14 @@ import { useEffect, useState } from 'react';
 import { markLessonSeen } from '../api';
 import { useTranslation } from 'react-i18next';
 import { tList } from '../i18n';
-import { safeUrl } from '../telegram';
 import s from './LearnView.module.css';
 
 /**
- * Уроки для креаторов: тексты — в словаре (learn.lessons.<key>). Ролики добавим позже: вставить ссылку
- * в `videoUrl` — появится кнопка «Смотреть».
+ * Уроки для креаторов: тексты — в словаре (learn.lessons.<key>), ролик и обложка — в статике
+ * (public/learn/<key>.mp4 и .jpg, их пишет scripts/demo/record.mjs).
  * ponytail: список в коде, без админки — пока уроков несколько и меняются они редко.
  */
-const LESSONS: { key: string; videoUrl: string | null }[] = [
-  { key: 'take', videoUrl: null },
-  { key: 'shoot', videoUrl: null },
-  { key: 'submit', videoUrl: null },
-  { key: 'timing', videoUrl: null },
-  { key: 'withdraw', videoUrl: null },
-  { key: 'rules', videoUrl: null },
-];
+const LESSONS = ['take', 'shoot', 'submit', 'timing', 'withdraw', 'rules'];
 
 export default function LearnView() {
   const { t } = useTranslation();
@@ -35,14 +27,14 @@ export default function LearnView() {
         <p>{t('learn.subtitle')}</p>
       </header>
 
-      {LESSONS.map((l, i) => (
-        <section key={l.key} className={s.lesson}>
+      {LESSONS.map((key, i) => (
+        <section key={key} className={s.lesson}>
           <button
-            id={`lesson-${l.key}`}
+            id={`lesson-${key}`}
             type="button"
             className={s.lessonHead}
             aria-expanded={open === i}
-            aria-controls={`lesson-body-${l.key}`}
+            aria-controls={`lesson-body-${key}`}
             onClick={() => setOpen(open === i ? -1 : i)}
           >
             <span
@@ -52,7 +44,7 @@ export default function LearnView() {
               {i + 1}
             </span>
             <span className={s.lessonTitle}>
-              {t(`learn.lessons.${l.key}.title`)}
+              {t(`learn.lessons.${key}.title`)}
             </span>
             <svg
               className={open === i ? `${s.chevron} ${s.up}` : s.chevron}
@@ -71,27 +63,28 @@ export default function LearnView() {
           </button>
           {open === i && (
             <div
-              id={`lesson-body-${l.key}`}
+              id={`lesson-body-${key}`}
               className={s.lessonBody}
               role="region"
-              aria-labelledby={`lesson-${l.key}`}
+              aria-labelledby={`lesson-${key}`}
             >
               <ul className={s.keys}>
-                {tList(`learn.lessons.${l.key}.keys`).map((k) => (
+                {tList(`learn.lessons.${key}.keys`).map((k) => (
                   <li key={k}>{k}</li>
                 ))}
               </ul>
-              <p>{t(`learn.lessons.${l.key}.text`)}</p>
-              {safeUrl(l.videoUrl) && (
-                <a
-                  href={safeUrl(l.videoUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={s.watch}
-                >
-                  {t('learn.watch')}
-                </a>
-              )}
+              {/* playsInline — иначе iPhone открывает ролик во весь экран; preload="none" — 30 МБ
+                  уроков не грузятся, пока не нажали «играть» */}
+              <video
+                className={s.video}
+                src={`/learn/${key}.mp4`}
+                poster={`/learn/${key}.jpg`}
+                controls
+                playsInline
+                preload="none"
+                aria-label={t(`learn.lessons.${key}.title`)}
+              />
+              <p>{t(`learn.lessons.${key}.text`)}</p>
             </div>
           )}
         </section>

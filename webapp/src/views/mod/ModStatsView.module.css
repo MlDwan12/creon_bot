@@ -35,6 +35,12 @@
 .tile span {
   font-size: 13px;
   color: var(--hint);
+  /* «рекламодателей» шире плитки в ряду из трёх даже на 430px — перенос по слогам */
+  hyphens: auto;
+  overflow-wrap: break-word;
+}
+.three .tile {
+  padding: 14px 10px;
 }
 .link-row {
   display: flex;

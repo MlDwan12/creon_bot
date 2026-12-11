@@ -217,7 +217,6 @@
   "learn": {
     "title": "Learn",
     "subtitle": "How to work with orders and get paid",
-    "watch": "Watch the video ›",
     "lessons": {
       "take": {
         "title": "How to take an order",
@@ -422,6 +421,7 @@
       "The view count is what the post shows now"
     ],
     "submit": "Send for review",
+    "reserve": "We'll reserve {{amount}} right away",
     "reserveNote": "That's the pay for the {{views}}-view threshold. The final amount is counted from the views at the moment a moderator checks the video — growth after that is not paid extra.",
     "reserveEstimate": " Right now that's ≈ {{amount}}.",
     "checkCount": "{{done}} of {{total}}",
@@ -909,6 +909,12 @@
   "help": {
     "title": "How it works",
     "faqTitle": "FAQ",
+    "videosTitle": "Video lessons",
+    "videos": {
+      "create": "How to create an order",
+      "track": "How to track an order",
+      "stats": "Stats across all orders"
+    },
     "faq": [
       {
         "q": "Who checks the videos?",

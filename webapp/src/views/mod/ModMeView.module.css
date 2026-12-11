@@ -205,3 +205,22 @@ button.link-row {
   text-align: left;
   cursor: pointer;
 }
+/* видеоурок — раскрывается как строка-ссылка выше, внутри плеер 9:16 не выше 70% экрана */
+.lesson {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.lesson summary {
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.video {
+  display: block;
+  width: min(100%, calc(70vh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  margin: 12px auto 0;
+  border-radius: 12px;
+  background: var(--ink);
+}
