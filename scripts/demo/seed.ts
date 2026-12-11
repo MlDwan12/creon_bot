@@ -37,6 +37,18 @@ const usd = (v: number) => Math.round(v * 100);
 const code = () => randomBytes(9).toString('base64url');
 const { TIKTOK, INSTAGRAM, YOUTUBE, X } = VideoPlatform;
 
+/** Ссылка на ролик площадки — свой вид у каждой: так в отчёте и статистике разные площадки. */
+function videoUrlFor(platform: VideoPlatform, n: number) {
+  const id = String(n).padStart(4, '0');
+  if (platform === INSTAGRAM)
+    return `https://www.instagram.com/reel/DemoReel${id}/`;
+  if (platform === YOUTUBE)
+    return `https://www.youtube.com/shorts/demoShrt${id.slice(1)}`;
+  if (platform === X)
+    return `https://x.com/demo_creator/status/18700000000000${id}`;
+  return `https://www.tiktok.com/@demo.creator/video/73990000000000${id}`;
+}
+
 async function main() {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
@@ -98,6 +110,7 @@ async function main() {
     daysAgo: number;
     deadlineDays: number;
     status?: OrderStatus;
+    targetUrl?: string;
   };
   const orderSeeds: OrderSeed[] = [
     {
@@ -236,6 +249,27 @@ async function main() {
     },
   ];
 
+  // заказ «Зерна» для уроков заказчика: идёт 12 дней, роликов много, есть ссылка на товар.
+  // Последним в списке — id остальных заказов не меняются (record.mjs: ZERNO_ORDER)
+  orderSeeds.push({
+    advertiserId: zerno.id,
+    title: 'Кофейня «Зерно»: осеннее меню',
+    description:
+      'Попробуйте новые осенние напитки «Зерна» — тыквенный латте и пряный какао — и расскажите, ' +
+      'какой понравился больше. Уютная атмосфера, крупные планы, название кофейни в кадре.',
+    category: OrderCategory.FOOD,
+    platforms: [TIKTOK, INSTAGRAM, YOUTUBE],
+    cpm: 1.4,
+    budget: 1200,
+    minViews: 1000,
+    maxPayout: 80,
+    durations: [15, 60],
+    requirements: ['Название «Зерно» в кадре или голосом'],
+    daysAgo: 12,
+    deadlineDays: 18,
+    targetUrl: 'https://zerno.example/menu',
+  });
+
   const orders: Order[] = [];
   for (const [i, o] of orderSeeds.entries()) {
     const created = ago(o.daysAgo);
@@ -262,6 +296,7 @@ async function main() {
           minViews: o.minViews,
           maxPayoutMinor: o.maxPayout ? usd(o.maxPayout) : null,
           deadline: new Date(Date.now() + o.deadlineDays * DAY),
+          targetUrl: o.targetUrl ?? null,
           status: o.status ?? OrderStatus.OPEN,
           moderatorId: 1,
           createdAt: created,
@@ -274,7 +309,8 @@ async function main() {
       }),
     );
   }
-  const [homeyO, , fitboxO, lumiO, pixelO, flowO, lumiOld, zernoOld] = orders;
+  const [homeyO, , fitboxO, lumiO, pixelO, flowO, lumiOld, zernoOld, autumnO] =
+    orders;
 
   let videoN = 0;
   /** Одобренный ролик: деньги начислены, `finalDaysAgo` — холд уже прошёл (к выводу). */
@@ -287,12 +323,24 @@ async function main() {
   ) {
     videoN += 1;
     const payout = payoutFor(views, order.cpmMinor!, order.maxPayoutMinor);
+    // ежедневные замеры в холде (как у ScheduledJob): просмотры растут ещё на ~25% — из них
+    // столбики «Просмотры по дням» в статистике заказчика
+    const holdDays = Math.min(5, daysAgo - (finalDaysAgo ?? 0));
+    const checks = Array.from({ length: Math.floor(holdDays) }, (_, d) => ({
+      views: Math.round(views * (1 + (0.25 * (d + 1)) / 5)),
+      source: 'CHECK' as const,
+      at: ago(daysAgo - d - 1),
+    }));
     return prisma.submission.create({
       data: {
         orderId: order.id,
         creatorId,
         trackCode: code(),
-        videoUrl: `https://www.tiktok.com/@creator${creatorId}/video/73990000000000${String(videoN).padStart(4, '0')}`,
+        videoUrl: videoUrlFor(
+          order.platforms[videoN % order.platforms.length],
+          videoN,
+        ),
+        clicks: order.targetUrl ? Math.round(views * 0.012) : 0,
         status: SubmissionStatus.MODERATOR_APPROVED,
         views,
         likes: Math.round(views * 0.07),
@@ -312,6 +360,7 @@ async function main() {
               at: ago(daysAgo + 1),
             },
             { views, source: 'APPROVE', at: ago(daysAgo) },
+            ...checks,
           ],
         },
       },
@@ -350,6 +399,113 @@ async function main() {
   ];
   for (const [i, [order, views]] of spend.entries())
     await approved(order, others[i % others.length].id, views, 2 + i, 1);
+
+  // «Осеннее меню»: ролики всех креаторов в разные дни — от свежих (в холде) до прошедших холд
+  const autumn = [
+    [32_000, 10],
+    [21_500, 9],
+    [14_800, 8],
+    [9_600, 6],
+    [27_300, 5],
+    [6_200, 3],
+    [18_900, 2],
+    [4_100, 1],
+  ];
+  for (const [i, [views, daysAgo]] of autumn.entries())
+    await approved(
+      autumnO,
+      [...others, hero][i % (others.length + 1)].id,
+      views,
+      daysAgo,
+      daysAgo > 5 ? daysAgo - 5 : undefined,
+    );
+  // уроки модератора: в очереди — новый заказ, сданный ролик и итог холда, в «Выплатах» — заявка
+  await prisma.order.create({
+    data: {
+      advertiserId: fitbox.id,
+      title: 'FitBox: протеиновый батончик после тренировки',
+      description:
+        'Снимите перекус после тренировки с батончиком FitBox: откройте, попробуйте, скажите, ' +
+        'чем он вам зашёл. Живо, без сценария, батончик — крупным планом.',
+      exampleUrls: [1, 2, 3].map(
+        (n) =>
+          `https://www.tiktok.com/@fixum.examples/video/74000000000000${90 + n}`,
+      ),
+      category: OrderCategory.FITNESS,
+      platforms: [TIKTOK, INSTAGRAM],
+      orientation: VideoOrientation.VERTICAL,
+      minDurationSec: 15,
+      maxDurationSec: 60,
+      requirements: ['Батончик FitBox в кадре крупным планом'],
+      budgetMinor: usd(600),
+      feePercent: 20,
+      minViews: 1000,
+      deadline: new Date(Date.now() + 21 * DAY),
+      status: OrderStatus.PENDING_MODERATION,
+      createdAt: ago(0.25),
+      // 6 часов в очереди — оранжевым, «ждут дольше 4 часов»
+      moderationRequestedAt: ago(0.25),
+      insightsSentAt: new Date('2000-01-01'),
+    },
+  });
+  // сдан 2 дня назад «почти ровно на порог» — сигнал накрутки, а сейчас просмотров уже больше
+  const reserve = payoutFor(
+    pixelO.minViews,
+    pixelO.cpmMinor!,
+    pixelO.maxPayoutMinor,
+  );
+  await prisma.submission.create({
+    data: {
+      orderId: pixelO.id,
+      creatorId: others[1].id,
+      trackCode: code(),
+      videoUrl: videoUrlFor(TIKTOK, 90),
+      status: SubmissionStatus.SUBMITTED,
+      views: 1_040,
+      likes: 96,
+      payoutMinor: reserve,
+      agreedPayoutMinor: reserve,
+      terms: termsOf(pixelO),
+      createdAt: ago(4),
+      submittedAt: ago(0.2),
+      viewSnapshots: {
+        create: [{ views: 1_040, likes: 96, source: 'SUBMIT', at: ago(0.2) }],
+      },
+    },
+  });
+  await approved(pixelO, others[2].id, 15_400, 6); // холд прошёл — в «Итогах»
+  await prisma.user.update({
+    where: { id: others[0].id },
+    data: {
+      payoutWallet: 'TCdV4uagM7n7EFykkbJRTjXiQFiTBxQt3k',
+      walletChangedAt: ago(30),
+    },
+  });
+  await prisma.payout.create({
+    data: {
+      creatorId: others[0].id,
+      amountMinor: usd(35),
+      wallet: 'TCdV4uagM7n7EFykkbJRTjXiQFiTBxQt3k',
+      status: PayoutStatus.REQUESTED,
+      createdAt: ago(0.1),
+    },
+  });
+
+  // воронка заказов «Зерна»: открыли заказ — больше, чем взяли
+  const viewers = await Promise.all(
+    Array.from({ length: 24 }, (_, i) =>
+      prisma.user.create({
+        data: { telegramId: 9300000001 + i, firstName: `Зритель ${i + 1}` },
+      }),
+    ),
+  );
+  for (const order of [autumnO, zernoOld])
+    await prisma.orderView.createMany({
+      data: [...viewers, ...others].map((u) => ({
+        orderId: order.id,
+        userId: u.id,
+      })),
+    });
 
   const [heroCheck] = await prisma.$queryRaw<{ available: bigint }[]>`
     SELECT SUM("payoutMinor") FILTER (WHERE "finalizedAt" IS NOT NULL) AS available

@@ -61,6 +61,14 @@ const pair = (
   b: ModeratorActionType,
 ) => `${c[a]} / ${c[b]}`;
 
+/** Видеоуроки: ролик и обложка — в статике (public/learn/moderator-<key>.mp4 и .jpg, scripts/demo/record.mjs). */
+const VIDEOS = [
+  ['order', 'Проверка заказа'],
+  ['video', 'Проверка ролика'],
+  ['hold', 'Итог холда'],
+  ['payout', 'Выплата'],
+] as const;
+
 export default function ModMeView() {
   const [period, setPeriod] = useState<number | undefined>(30);
   const [data, setData] = useState<ModMe>();
@@ -285,6 +293,24 @@ export default function ModMeView() {
           <small>очередь, проверка, выплаты, баны и правила площадки</small>
         </button>
       </nav>
+      <h2 className="section-title">Видеоуроки</h2>
+      {/* preload="none" — ролик грузится, только когда нажали «играть» */}
+      <div className={s.links}>
+        {VIDEOS.map(([key, title]) => (
+          <details key={key} className={s.lesson}>
+            <summary>{title}</summary>
+            <video
+              className={s.video}
+              src={`/learn/moderator-${key}.mp4`}
+              poster={`/learn/moderator-${key}.jpg`}
+              controls
+              playsInline
+              preload="none"
+              aria-label={title}
+            />
+          </details>
+        ))}
+      </div>
     </main>
   );
 }

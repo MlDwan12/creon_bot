@@ -17,21 +17,22 @@ const WEBAPP = process.env.DEMO_WEBAPP_URL ?? 'http://localhost:5173';
 const DEMO_DB =
   process.env.DEMO_DATABASE_URL ??
   'postgresql://creon:creon@localhost:5442/creon_bot_demo';
-const HERO_TELEGRAM_ID = 9100000001; // как в seed.ts
+/** Кто в кадре: героиня-креатор, владелец «Зерна» с кабинетом заказчика и модератор (telegramId — как в seed.ts). */
+const PERSONAS = {
+  creator: { id: 9100000001, first_name: 'Алина', username: 'alina_demo' },
+  advertiser: { id: 9200000001, first_name: 'Зерно' },
+  // telegramId модератора — как в MODERATOR_IDS=1 при запуске бэкенда (README) и moderatorId в seed.ts
+  moderator: { id: 1, first_name: 'Ирина' },
+};
 // id заказа «Зерно»: seed.ts создаёт заказы по порядку с RESTART IDENTITY — он второй
 const ZERNO_ORDER = 2;
 const FPS = 30;
 
-/** initData героини, подписанный BOT_TOKEN, — как его выдаёт Telegram (src/auth/init-data.util.ts). */
-function initData() {
+/** initData, подписанный BOT_TOKEN, — как его выдаёт Telegram (src/auth/init-data.util.ts). */
+function initData(user) {
   const fields = {
     auth_date: String(Math.floor(Date.now() / 1000)),
-    user: JSON.stringify({
-      id: HERO_TELEGRAM_ID,
-      first_name: 'Алина',
-      username: 'alina_demo',
-      language_code: 'ru',
-    }),
+    user: JSON.stringify({ ...user, language_code: 'ru' }),
   };
   const check = Object.keys(fields)
     .sort()
@@ -45,7 +46,7 @@ function initData() {
 }
 
 /** Адрес мини-аппа с параметрами запуска Telegram в #: SDK считает, что открыт в Telegram (iOS, светлая тема). */
-function appUrl(path) {
+function appUrl(path, user) {
   const theme = {
     bg_color: '#ffffff',
     text_color: '#000000',
@@ -55,7 +56,7 @@ function appUrl(path) {
     button_text_color: '#ffffff',
   };
   const hash = new URLSearchParams({
-    tgWebAppData: initData(),
+    tgWebAppData: initData(user),
     tgWebAppVersion: '8.0',
     tgWebAppPlatform: 'ios',
     tgWebAppThemeParams: JSON.stringify(theme),
@@ -170,6 +171,12 @@ function director(page) {
     },
     /** Вставить текст в поле с курсором одним куском — как из буфера обмена. */
     paste: (text) => page.keyboard.insertText(text),
+    /** Стереть поле с курсором. */
+    async clear() {
+      await page.keyboard.press('ControlOrMeta+A');
+      await page.keyboard.press('Backspace');
+      await sleep(250);
+    },
     /** Печатает в поле, где курсор (после tap). */
     async type(text, delay = 55) {
       await page.keyboard.type(text, { delay });
@@ -484,6 +491,367 @@ const LESSONS = {
   },
 };
 
+/** Уроки заказчика — блок «Видеоуроки» во вкладке «Как это работает» (HelpView). */
+const ADVERTISER_LESSONS = {
+  'advertiser-create': {
+    path: '/my-orders',
+    title: 'Как создать заказ',
+    text: 'Задание, примеры и бюджет — и заказ уходит на проверку',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 5, 'В «Моих заказах» нажмите «Разместить заказ»');
+      await d.sleep(1000);
+      await d.tap(app.getByRole('link', { name: 'Разместить заказ' }).first(), {
+        after: 1200,
+      });
+
+      await d.caption(2, 5, 'Опишите задание: что снять и что показать');
+      await d.tap(app.locator('#title'), { after: 250 });
+      await d.type('Тыквенный латте: первый глоток', 35);
+      await d.tap(app.locator('#description'), { after: 250 });
+      await d.type(
+        'Покажите, как пробуете тыквенный латте в «Зерне»: крупный план, живая реакция, название кофейни в кадре.',
+        12,
+      );
+
+      await d.caption(
+        3,
+        5,
+        'Добавьте 3 примера роликов — креаторы снимут в том же духе',
+      );
+      for (let i = 0; i < 3; i++) {
+        await d.tap(app.locator(`#example-${i}`), { after: 200 });
+        await d.paste(
+          `https://www.tiktok.com/@coffee.mood/video/75000000000000000${i + 1}`,
+        );
+        await d.sleep(300);
+      }
+
+      await d.caption(4, 5, 'Выберите площадки и категорию, укажите бюджет');
+      const chip = (scope, text) =>
+        app.locator(`${scope} button[aria-pressed]`).filter({ hasText: text });
+      await d.tap(chip('form fieldset', 'TikTok'), { after: 250 });
+      await d.tap(chip('form fieldset', 'Instagram'), { after: 250 });
+      await d.tap(chip('#category', 'Еда'), { after: 400 });
+      await d.tap(app.locator('#budget'), { after: 250 });
+      await d.type('500', 140);
+      await d.sleep(600);
+      await d.caption(4, 5, 'Сразу видно, сколько просмотров получится');
+      await d.spot(app.locator('form [class*="estimate"]'), 2600);
+
+      await d.caption(5, 5, 'Проверьте заказ и отправьте на модерацию');
+      await d.tap(app.getByRole('button', { name: 'Проверить и отправить' }), {
+        after: 1300,
+      });
+      // карточка, как её увидят креаторы в каталоге
+      await d.spot(
+        app
+          .locator('h2', { hasText: 'Карточка в каталоге' })
+          .locator('xpath=following-sibling::*[1]'),
+        2200,
+      );
+      await d.tap(app.getByRole('button', { name: 'Отправить на модерацию' }), {
+        after: 1500,
+      });
+      await d.spot(app.locator('main article').first(), 2600);
+    },
+    end: {
+      title: 'Заказ на проверке',
+      points: [
+        'Задание и бюджет — ваши',
+        'Ставку назначит модератор',
+        'Платите только за просмотры',
+      ],
+      next: { label: 'Урок 2', text: 'Как следить за заказом' },
+    },
+  },
+
+  'advertiser-track': {
+    path: '/my-orders',
+    title: 'Как следить за заказом',
+    text: 'Расход бюджета, ролики креаторов и воронка — в отчёте',
+    async run(d) {
+      const { app } = d;
+      const card = app
+        .locator('main article')
+        .filter({ hasText: 'осеннее меню' });
+      await d.caption(1, 4, 'В «Моих заказах» — статус и расход бюджета');
+      await d.sleep(800);
+      await d.spot(card, 2600);
+
+      await d.caption(
+        2,
+        4,
+        'Откройте отчёт: просмотры, ролики, потрачено и остаток',
+      );
+      await d.tap(card.locator('a[href$="/review"]'), { after: 1300 });
+      await d.spot(app.locator('main [class*="hero"]').first(), 2200);
+      await d.spot(app.locator('main [class*="kpis"]').first(), 2000);
+
+      const after = (title) =>
+        app
+          .locator('h2', { hasText: title })
+          .locator('xpath=following-sibling::section[1]');
+      await d.caption(
+        3,
+        4,
+        'Воронка: сколько креаторов открыли заказ, взяли и сдали',
+      );
+      await d.spot(after('Воронка'), 2800);
+
+      await d.caption(4, 4, 'Ролики креаторов — со ссылками и просмотрами');
+      await d.scrollTo(app.locator('h2', { hasText: 'Ролики' }), 'start');
+      await d.sleep(1200);
+      await d.swipe(420);
+      await d.sleep(1400);
+    },
+    end: {
+      title: 'Всё под контролем',
+      points: [
+        'Каждый ролик проверен модератором',
+        'Удалённые ролики не оплачиваются',
+        'Бюджет кончится — заказ закроется сам',
+      ],
+      next: { label: 'Урок 3', text: 'Статистика по всем заказам' },
+    },
+  },
+
+  'advertiser-stats': {
+    path: '/stats',
+    title: 'Статистика по всем заказам',
+    text: 'Где просмотры дешевле и как они растут',
+    async run(d) {
+      const { app } = d;
+      const after = (title) =>
+        app
+          .locator('h2', { hasText: title })
+          .locator('xpath=following-sibling::section[1]');
+      await d.caption(
+        1,
+        3,
+        'Итоги всех заказов: просмотры, расход, цена 1000 просмотров',
+      );
+      await d.sleep(800);
+      await d.spot(app.locator('main [class*="hero"]').first(), 2200);
+      await d.spot(app.locator('main [class*="kpis"]').first(), 2000);
+
+      await d.caption(2, 3, 'Прирост просмотров по дням');
+      await d.spot(after('Просмотры по дням'), 2800);
+
+      await d.caption(3, 3, 'Сравните заказы: где 1000 просмотров дешевле');
+      await d.tap(app.getByRole('radio', { name: 'За 1000' }), { after: 800 });
+      // заголовок «Заказы» — в одной строке с сортировкой, список — следующий блок
+      await d.spot(app.locator('main section[class*="list"]').first(), 2800);
+    },
+    end: {
+      title: 'Видно, что работает',
+      points: [
+        'Видно, какой заказ работает лучше',
+        'Данные — только проверенные просмотры',
+      ],
+    },
+  },
+};
+
+/** Уроки модератора — для блока «Видеоуроки» во вкладке «Я» (ModMeView). */
+const MOD_LESSONS = {
+  'moderator-order': {
+    path: '/mod',
+    title: 'Проверка заказа',
+    text: 'Задание, ставка и карточка глазами креатора',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 4, 'В Очереди — всё, что ждёт решения');
+      await d.sleep(800);
+      await d.tap(app.getByRole('tab', { name: /Заказы/ }), { after: 900 });
+      const row = app.locator('main a[href^="/mod/orders/"]').first();
+      await d.spot(row, 2400);
+
+      await d.caption(2, 4, 'Проверьте задание: понятно ли, нет ли контактов');
+      await d.tap(row, { after: 1300 });
+      await d.spot(app.locator('main [class*="_text_"]').first(), 2600);
+
+      await d.caption(3, 4, 'Поставьте ставку за 1000 просмотров');
+      await d.tap(app.getByRole('radio', { name: '1,5' }), { after: 1000 });
+      await d.sleep(600);
+
+      await d.caption(
+        4,
+        4,
+        'Посмотрите карточку глазами креатора и опубликуйте',
+      );
+      await d.spot(
+        app
+          .locator('h2', { hasText: 'Так увидят креаторы' })
+          .locator('xpath=following-sibling::*[1]'),
+        2600,
+      );
+      await d.tap(app.getByRole('button', { name: 'Опубликовать' }), {
+        after: 1800,
+      });
+    },
+    end: {
+      title: 'Заказ в каталоге',
+      points: [
+        'Ставка — за 1000 просмотров',
+        'Отказ — всегда с причиной: её увидит автор',
+      ],
+      next: { label: 'Урок 2', text: 'Проверка ролика' },
+    },
+  },
+
+  'moderator-video': {
+    path: '/mod',
+    title: 'Проверка ролика',
+    text: 'Сверьте с заданием и зафиксируйте просмотры',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 4, 'Откройте ролик из Очереди');
+      await d.sleep(800);
+      await d.tap(app.getByRole('tab', { name: /Видео/ }), { after: 900 });
+      await d.tap(app.locator('main a[href^="/mod/videos/"]').first(), {
+        after: 1300,
+      });
+      await d.spot(app.locator('main a[class*="_video_"]').first(), 2200);
+
+      await d.caption(2, 4, 'Сверьте ролик с заданием и требованиями');
+      const task = app.locator('section', {
+        has: app.locator('h2', { hasText: 'Сверьте с заданием' }),
+      });
+      await d.tap(task.locator('label').first(), { after: 600 });
+      await d.spot(task, 2200);
+
+      await d.caption(
+        3,
+        4,
+        'Сигналы накрутки — повод присмотреться, решаете вы',
+      );
+      await d.spot(
+        app.locator('[class*="_row_"]', { hasText: 'Сигналы накрутки' }),
+        2800,
+      );
+
+      await d.caption(
+        4,
+        4,
+        'Впишите просмотры по ссылке — за них начислится оплата',
+      );
+      await d.tap(
+        app
+          .locator('label', { hasText: 'Просмотров по ссылке' })
+          .locator('input'),
+        { after: 300 },
+      );
+      await d.clear();
+      await d.paste('3870');
+      await d.sleep(500);
+      await d.spot(app.getByRole('button', { name: /^Одобрить/ }), 1600);
+      await d.tap(app.getByRole('button', { name: /^Одобрить/ }), {
+        after: 1800,
+      });
+    },
+    end: {
+      title: 'Ролик одобрен',
+      points: [
+        'Оплата — за просмотры, которые вы зафиксировали',
+        'Деньги креатор выведет после холда',
+      ],
+      next: { label: 'Урок 3', text: 'Итог холда' },
+    },
+  },
+
+  'moderator-hold': {
+    path: '/mod',
+    title: 'Итог холда',
+    text: 'Через 5 дней ролик возвращается — проверьте, что он на месте',
+    async run(d) {
+      const { app } = d;
+      await d.caption(
+        1,
+        2,
+        'Через 5 дней ролик снова в Очереди — во вкладке «Итоги»',
+      );
+      await d.sleep(800);
+      await d.tap(app.getByRole('tab', { name: /Итоги/ }), { after: 900 });
+      const row = app
+        .locator('main a[href^="/mod/videos/"]')
+        .filter({ hasText: 'PixelPlay' });
+      await d.spot(row, 2200);
+      await d.tap(row, { after: 1300 });
+
+      await d.caption(2, 2, 'Ролик на месте — зафиксируйте итог просмотров');
+      await d.spot(app.locator('main a[class*="_video_"]').first(), 1800);
+      await d.tap(
+        app.locator('label', { hasText: 'Итог просмотров' }).locator('input'),
+        { after: 300 },
+      );
+      await d.clear();
+      await d.paste('18200');
+      await d.sleep(500);
+      await d.spot(app.locator('.bottom-bar'), 2200);
+      await d.tap(app.getByRole('button', { name: 'Зафиксировать итог' }), {
+        after: 1800,
+      });
+    },
+    end: {
+      title: 'Деньги — к выводу',
+      points: [
+        'Итоговые просмотры попадут в отчёт заказчику',
+        'Публикации нет — начисление отменится',
+      ],
+      next: { label: 'Урок 4', text: 'Выплата' },
+    },
+  },
+
+  'moderator-payout': {
+    path: '/mod',
+    title: 'Выплата',
+    text: 'Перевод USDT креатору по заявке на вывод',
+    async run(d) {
+      const { app } = d;
+      await d.caption(1, 3, 'Во вкладке «Выплаты» — заявки на вывод');
+      await d.sleep(800);
+      await d.tap(app.locator('a[href="/mod/payouts"]'), { after: 1300 });
+      const card = app.locator('main article').first();
+      await d.spot(card, 2200);
+
+      await d.caption(
+        2,
+        3,
+        'Переведите USDT в сети TRC20 на кошелёк из заявки',
+      );
+      await d.spot(card.locator('[class*="_wallet_"]'), 2800);
+
+      await d.caption(
+        3,
+        3,
+        'Нажмите «Выплачено» — креатору придёт уведомление',
+      );
+      await d.tap(card.getByRole('button', { name: 'Выплачено' }), {
+        after: 1200,
+      });
+      await d.tap(d.stagePopupOk, { inStage: true, after: 1800 });
+    },
+    end: {
+      title: 'Выплата отмечена',
+      points: [
+        'Кошелёк сменили перед заявкой — уточните через поддержку',
+        'Отказ — с причиной, сумма вернётся на баланс',
+      ],
+    },
+  },
+};
+
+/**
+ * Курсы: `node record.mjs` — все, `node record.mjs advertiser` — только один (готовые ролики другого
+ * не перезаписываются). Курсы друг от друга не зависят, уроки внутри курса — по порядку.
+ */
+const COURSES = [
+  { persona: 'creator', lessons: LESSONS },
+  { persona: 'advertiser', lessons: ADVERTISER_LESSONS },
+  { persona: 'moderator', lessons: MOD_LESSONS },
+];
+
 /**
  * Кадры — через CDP screencast (JPEG с отметкой времени): встроенная запись Playwright пишет
  * VP8 с низким битрейтом, текст в ней мылится. Кадры приходят по изменениям — длительности берём
@@ -524,8 +892,9 @@ async function startCapture(page, dir) {
   };
 }
 
-async function record(browser, key, music) {
-  const lesson = LESSONS[key];
+async function record(browser, course, key, music) {
+  const lesson = course.lessons[key];
+  const user = PERSONAS[course.persona];
   const context = await browser.newContext({
     viewport: { width: 1080, height: 1920 },
     deviceScaleFactor: 1,
@@ -533,23 +902,25 @@ async function record(browser, key, music) {
     timezoneId: 'Europe/Moscow',
   });
   // чек-лист «Старт» в каталоге скрыт — у героини он уже пройден наполовину и отвлекает
-  await context.addInitScript(() => {
+  await context.addInitScript((role) => {
     try {
       localStorage.setItem('fixum:startHidden', '1');
-      localStorage.setItem('role', 'creator');
+      // введение модератора уже прочитано — иначе оно закроет очередь
+      localStorage.setItem('modOnboarding.v1', '1');
+      localStorage.setItem('role', role);
     } catch {}
-  });
+  }, course.persona);
   const page = await context.newPage();
   page.on('pageerror', (e) => console.warn('[страница]', e.message));
   await page.goto(pathToFileURL(join(here, 'stage.html')).href);
   await page.evaluate(() => document.fonts.ready);
 
-  const n = Object.keys(LESSONS).indexOf(key) + 1;
+  const n = Object.keys(course.lessons).indexOf(key) + 1;
   const tmp = join(out, `.frames-${key}`);
   rmSync(tmp, { recursive: true, force: true });
   await page.evaluate(
     ([url, tag]) => window.stage.open(url, tag),
-    [appUrl(lesson.path), `· Урок ${n}`],
+    [appUrl(lesson.path, user), `· Урок ${n}`],
   );
   await page.evaluate((c) => window.stage.titleCard(c), {
     lesson: n,
@@ -627,7 +998,12 @@ const music = join(out, 'music.wav');
 writeMusic(music, 90);
 const browser = await chromium.launch();
 try {
-  for (const k of Object.keys(LESSONS)) await record(browser, k, music);
+  const only = process.argv[2];
+  if (only && !COURSES.some((c) => c.persona === only))
+    throw new Error(`Нет курса ${only}: creator, advertiser или moderator`);
+  for (const course of COURSES.filter((c) => !only || c.persona === only))
+    for (const k of Object.keys(course.lessons))
+      await record(browser, course, k, music);
 } finally {
   await browser.close();
 }
