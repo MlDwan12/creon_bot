@@ -78,14 +78,13 @@ summary:focus-visible {
 .h3,
 .logo,
 .factbig,
-.tilenum,
 .num {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
 }
 .display {
-  font-size: clamp(34px, 5vw, 64px);
-  line-height: 1.05;
+  font-size: clamp(34px, 3.9vw, 54px);
+  line-height: 1.1;
   font-weight: 700;
 }
 .h1 {
@@ -127,12 +126,6 @@ summary:focus-visible {
 }
 .small {
   font-size: 14px;
-}
-.xsmall {
-  font-size: 12px;
-}
-.strong {
-  font-weight: 800;
 }
 .mark-lime {
   background: var(--lime);
@@ -253,11 +246,11 @@ summary:focus-visible {
   flex-wrap: wrap;
   gap: 48px;
   align-items: center;
-  padding-top: 72px;
-  padding-bottom: 80px;
+  padding-top: 56px;
+  padding-bottom: 56px;
 }
 .herotext {
-  flex: 1 1 520px;
+  flex: 1 1 480px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -294,103 +287,153 @@ summary:focus-visible {
   color: #5e5869;
 }
 
-/* Пример интерфейса справа */
 .card {
   background: #fff;
   border-radius: 22px;
   padding: 28px;
 }
-.shadow {
-  box-shadow: 0 20px 50px rgba(23, 20, 31, 0.08);
-}
-.preview {
-  flex: 1 1 380px;
+
+/*
+ * Сцена сделки (DealScene.tsx): data-step — какой шаг на экране. Элемент виден на своём шаге (onN),
+ * на остальных спрятан и сдвинут (--off); движение между ними — обычные переходы CSS.
+ */
+.deal {
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: relative;
+  flex: 1 1 480px;
   min-width: 0;
-  max-width: 460px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.between {
-  justify-content: space-between;
-}
-.chip {
-  font-size: 13px;
-  font-weight: 800;
-  padding: 5px 12px;
-  border-radius: 99px;
-  background: var(--violet-soft);
-  color: var(--violet-text);
-}
-.budget {
-  display: flex;
-  height: 10px;
-  margin: 20px 0 8px;
-  border-radius: 5px;
-  background: #efece4;
+  max-width: 592px;
+  border-radius: 32px;
   overflow: hidden;
+  transition: background-color 0.5s ease;
 }
-.budget span {
+.deal[data-step='1'] {
   background: var(--violet);
 }
-.budget .reserved {
+.deal[data-step='2'] {
   background: #b9a6ff;
 }
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 18px;
+.deal[data-step='3'] {
+  background: var(--lime);
 }
-.tiles > div {
-  background: var(--bg);
-  border-radius: 14px;
-  padding: 12px;
+.deal[data-step='4'] {
+  background: var(--text);
 }
-.tilenum {
-  font-size: clamp(15px, 4vw, 20px);
+.deal > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.deal .mv,
+.deal .caption,
+.deal .reel {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.deal .mv {
+  transform: var(--off);
+  transition:
+    transform 0.8s var(--ease) var(--delay),
+    opacity 0.3s ease min(var(--delay), 0.5s);
+}
+.deal .caption {
+  transform: translateY(26px);
+  transition:
+    transform 0.7s var(--ease),
+    opacity 0.3s ease;
+}
+.deal[data-step='1'] .on1,
+.deal[data-step='2'] .on2,
+.deal[data-step='3'] .on3,
+.deal[data-step='4'] .on4 {
+  opacity: 1;
+  transform: none;
+}
+.deal .reel {
+  transition:
+    transform 0.8s var(--ease),
+    opacity 0.3s ease;
+}
+.deal[data-step='1'] .reel {
+  transform: translate(420px, 40px) rotate(14deg);
+}
+.deal[data-step='2'] .reel {
+  opacity: 1;
+  transform: rotate(-7deg);
+}
+.deal[data-step='3'] .reel {
+  transform: translate(-460px, 30px) rotate(-16deg);
+}
+.deal[data-step='4'] .reel {
+  opacity: 1;
+  transform: translate(-34px, -6px) scale(0.86) rotate(-5deg);
+}
+/* подпись: на фиолетовом и чёрном — белая с лаймовой плашкой, на светлых — чёрная */
+.caption {
+  fill: #fff;
+}
+.caption rect {
+  fill: var(--lime);
+}
+.caption.on2,
+.caption.on3,
+.caption rect + .dealstep {
+  fill: var(--text);
+}
+.caption:is(.on2, .on3) rect {
+  fill: var(--text);
+}
+.caption:is(.on2, .on3) .dealstep {
+  fill: #fff;
+}
+.dealstep,
+.dealnote {
+  font-size: 20px;
+  font-weight: 800;
+}
+.dealtitle,
+.dealviews {
+  font-family: var(--font-display);
   font-weight: 700;
-  white-space: nowrap;
+  font-size: 38px;
+  letter-spacing: -0.02em;
 }
-.approved {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 22px;
-  margin-left: 48px;
+.dealviews {
+  font-size: 54px;
 }
-.play {
-  flex: none;
+.dealviewslabel {
+  font-size: 24px;
+  font-weight: 700;
+}
+.deal button {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-  background: var(--text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
 }
-.grow {
-  flex: 1;
-  min-width: 0;
+.deal button:not([hidden]) {
+  display: grid;
+  place-items: center;
 }
-.plus {
-  flex: none;
-  font-weight: 800;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--lime);
+.deal button:focus-visible {
+  outline: 3px solid var(--violet);
+  outline-offset: -6px;
+}
+.deal:not(.paused) .iconplay,
+.deal.paused .iconpause {
+  display: none;
 }
 
 /* Полоса условий */
 .facts {
-  background: var(--text);
-  color: var(--bg);
+  border-top: 1px solid var(--line);
 }
 .factsgrid {
   display: grid;
@@ -402,11 +445,11 @@ summary:focus-visible {
 .factbig {
   font-size: 30px;
   font-weight: 700;
-  color: var(--lime);
+  color: var(--violet);
 }
 .factsmall {
   margin-top: 6px;
-  color: #c9c3d4;
+  color: var(--muted);
 }
 
 /* Брендам / Креаторам */
@@ -635,15 +678,28 @@ details p {
     padding: 0 8px;
     box-shadow: none;
   }
+  /* в столбик: сцена — сразу после кнопок, список площадок — под ней */
   .hero {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 20px;
     padding-top: 40px;
     padding-bottom: 56px;
   }
+  .herotext {
+    display: contents;
+  }
+  .deal {
+    flex: none;
+    width: 100%;
+    margin: 12px auto;
+  }
+  .platforms {
+    order: 1;
+  }
   .aud {
     padding: 28px;
-  }
-  .approved {
-    margin-left: 0;
   }
   .audiences {
     padding-top: 56px;
@@ -653,6 +709,9 @@ details p {
 @media (max-width: 480px) {
   .longlabel {
     display: none;
+  }
+  .hero .btn {
+    flex: 1 1 100%;
   }
 }
 
@@ -675,6 +734,10 @@ details p {
   }
   .aud,
   .btn,
+  .deal,
+  .deal .mv,
+  .deal .caption,
+  .deal .reel,
   summary span {
     transition: none;
   }

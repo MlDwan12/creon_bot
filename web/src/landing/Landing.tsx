@@ -1,4 +1,5 @@
 import { PLATFORM_PATHS } from '../components/PlatformIcon';
+import { DealScene } from './DealScene';
 
 /**
  * Лендинг site.fixumapp.com — для тех, кто не вошёл. Рендерится в готовый HTML при сборке
@@ -214,49 +215,7 @@ export function Landing({ faq }: { faq: Faq }) {
             </div>
           </div>
 
-          {/* Пример интерфейса — не реальные данные */}
-          <div className="preview" aria-hidden="true">
-            <div className="card shadow">
-              <div className="row between">
-                <div>
-                  <p className="strong">Обзор наушников</p>
-                  <p className="hint small">Заказ · пример</p>
-                </div>
-                <span className="chip">Идёт сбор</span>
-              </div>
-              <div className="budget">
-                <span style={{ width: '58%' }} />
-                <span className="reserved" style={{ width: '10%' }} />
-              </div>
-              <p className="hint small">Потрачено 174 из 300 USDT</p>
-              <div className="tiles">
-                <div>
-                  <p className="hint xsmall">Роликов</p>
-                  <p className="tilenum">9</p>
-                </div>
-                <div>
-                  <p className="hint xsmall">Просмотров</p>
-                  <p className="tilenum">108 700</p>
-                </div>
-                <div>
-                  <p className="hint xsmall">За 1000</p>
-                  <p className="tilenum">1,6 $</p>
-                </div>
-              </div>
-            </div>
-            <div className="card shadow approved">
-              <span className="play">
-                <svg width="18" height="18" viewBox="0 0 16 16">
-                  <path d="M4 2.5v11l9-5.5z" fill="#fff" />
-                </svg>
-              </span>
-              <div className="grow">
-                <p className="strong">Ролик одобрен</p>
-                <p className="hint small">12 400 просмотров · пример</p>
-              </div>
-              <span className="plus">+24,8 USDT</span>
-            </div>
-          </div>
+          <DealScene />
         </section>
 
         <section className="facts" aria-label="Условия">
